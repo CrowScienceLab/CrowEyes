@@ -44,18 +44,29 @@ def artwork(name, dark=True):
         border=path('M3 11V5h7m12 0h7v6M3 21v6h7m12 0h7v-6',stroke='#70b8e2',width=2.4)
         if name=='resize':return rect(5,9,15,17,'#4b96cd',2)+rect(12,5,15,14,'#a4e5fb',2,'#368ac5')+path('m14 17 10-10m-6 0h6v6',stroke='#166d9d',width=1.8)
         return border+rect(9,10,14,12,blue,2)
-    if name in ('rotate_left','rotate_right','refresh','restore'):
+    if name=='rotate_right':
+        return path('M4 25h24M6 23 25 7',stroke='ink',width=2.2)+path('M17 4a13 13 0 0 1 11 12',stroke=gold,width=3)+path('m23 14 5 5 3-7Z',gold,'none')+circle(6,24,3,blue)
+    if name=='edit_mark':
+        return path('M4 28 6 20 22 4Q24 2 27 5T28 10L12 26Z',gold,'#bf8736',1)+path('M19 7l6 6M7 20l5 5',stroke='#fff1bf',width=2)+path('M4 28l2-6 4 4Z','ink','none')
+    if name=='region':
+        return rect(9,9,19,19,blue,3,'#2687ae')+path('M4 11V4h7m5 0h7v7m0 5v7h-7m-5 0H4v-7',stroke='ink',width=2.3)+circle(23,23,3,gold)
+    if name in ('rotate_left','refresh','restore'):
         flip='translate(32 0) scale(-1 1)' if name=='rotate_left' else ''
         color=green if name in ('refresh','restore') else red
         return f'<g transform="{flip}">'+path('M25 12a10 10 0 1 0 0 9',stroke=color,width=4)+path('m20 12 8 2-1-9Z',color,'none')+(rect(11,11,9,10,'#d2f5ec',1) if name=='restore' else '')+'</g>'
     if name in ('flip_h','flip_v'):
         turn='rotate(90 16 16)' if name=='flip_v' else ''
         return f'<g transform="{turn}">'+path('M14 5 3 26h11Z',blue,'#2789bd',.7)+path('M19 5 29 26H19Z','#b9e6fa','#2789bd',.7)+path('M16.5 3v26',stroke='ink',width=1)+'</g>'
-    if name in ('annotation','highlight','ocr_region'):
+    if name=='select_mark':
+        return path('M6 3 26 17 17 18 22 27 17 29 12 20 6 26Z',blue,'#4796d4',1.5)
+    if name=='text_mark':
+        return path('M4 11V5H28V11M16 6V27M10 27H22',stroke='#ba90ff' if dark else '#6935b1',width=3.5)
+    if name=='annotation':
+        return rect(3,4,17,17,blue,2,'#3283c1')+circle(20,20,9,purple,'#9161cb',1.5)
+    if name in ('highlight','ocr_region'):
         if name=='ocr_region':
             return path('M4 11V4h7m10 0h7v7M4 21v7h7m10 0h7v-7',stroke='#f39b36',width=2)+path('M10 10h12m-6 0v12m-3 0h6',stroke='ink',width=2.2)+path('m24 23 4-4 2 2-4 4-3 1Z',gold,'#c47c20',.7)
         if name=='highlight':return path('m9 18 11-14 8 6-11 14Z',gold,'#d6a526',1)+path('m9 18-4 9 11-3Z','#fff6ba','#b58b19',1)+path('M4 29h23',stroke='#ffdf3c',width=3)+path('m13 15 9-11',stroke='#fff5ba',width=1.6)
-        return path('m7 21 14-17 7 6-15 17-8 2Z',purple,'#7951c1',1)+path('m7 21 6 6-8 2Z','#ffe7bd','#b8a58a',.6)+path('m12 20 12-14',stroke='#e5d4ff',width=1.2)+path('m5 26 2 2-3 1Z','#514b60','none')
     if name in ('mosaic','view'):
         return ''.join(rect(4+c*8,4+r*8,6.5,6.5,(['#fa89b4','#d95991','#a956a1'][c] if name=='mosaic' else ['#5bade4','#83d5ec','#75bdca'][r]),1.4) for r in range(3) for c in range(3))
     if name in ('compare','panel'):

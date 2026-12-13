@@ -19,6 +19,11 @@ def run_workspace(viewer_type,report_path):
     try:
         with patch.object(module,'load_settings',lambda:{**module.DEFAULT_SETTINGS,'auto_check_updates':False,'association_extensions':[],'window_geometry':'1100x800'}),patch.object(module,'save_settings',lambda values:None),patch.object(viewer_type,'_auto_register_file_associations',lambda self:None):
             viewer=viewer_type(str(folder/'photo-0.png'))
+            with patch.object(module.messagebox,'showwarning') as warning:
+                assert module.check_origin(viewer) and not warning.called
+                with patch.object(module,'ORIGIN_MARK',None):
+                    assert not module.check_origin(viewer)
+                    warning.assert_called_once()
             viewer.report_callback_exception=lambda *args:errors.append(str(args))
             def pump(ms):
                 end=time.monotonic()+ms/1000
@@ -97,6 +102,49 @@ def run_workspace(viewer_type,report_path):
             assert len(viewer._annotation_ops)==1
             viewer.undo_edit();assert not viewer._annotation_ops
             viewer.redo_edit();assert len(viewer._annotation_ops)==1
+            viewer.select_edit_tool('도형');pump(100)
+            viewer._draw_kind.set('타원')
+            viewer._filled.set(True)
+            viewer._pan_start(SimpleNamespace(x=x-35,y=y-20))
+            viewer._pan_end(SimpleNamespace(x=x+35,y=y+20,state=1))
+            a,b,c,d=viewer._annotation_ops[-1].box
+            assert abs((c-a)-(d-b))<.01
+            viewer.select_edit_tool('텍스트');pump(100)
+            viewer._effects['외곽선'].set(True)
+            viewer._pan_start(SimpleNamespace(x=x,y=y))
+            viewer._pan_end(SimpleNamespace(x=x,y=y))
+            assert viewer._text_box is not None
+            viewer._text_input.insert(0,'검토 2.4')
+            viewer._finish_text()
+            viewer.select_edit_tool('선택');pump(100)
+            assert (viewer._active().angle+viewer.rotation)%360==0
+            viewer._change_mark('rotate')
+            assert viewer._active().text=='검토 2.4' and (viewer._active().angle+viewer.rotation)%360==90
+            viewer.select_edit_tool('크기·비율');pump(100)
+            bar=viewer._edit_parameters
+            assert bar.winfo_height()<65 and bar._strip.winfo_height()==bar.winfo_height()
+            assert any(c.winfo_class()=='TScale' for c in bar.winfo_children())
+            assert len([c for c in bar.winfo_children() if c.winfo_class()=='TSpinbox'])==4
+            assert all(btn.master==viewer._playlist_close_btn.master for btn,_ in viewer._browser_menu_buttons)
+            assert all(abs(c.winfo_y()+c.winfo_height()/2-bar.winfo_height()/2)<=1 for c in bar.winfo_children())
+            next(b for b in viewer._toolbar_buttons if b._croweyes_action=='copy').invoke()
+            pump(200)
+            assert viewer._region_copy_mode
+            with patch.object(viewer,'_copy_pil_to_windows_clipboard') as copied:
+                viewer._pan_start(SimpleNamespace(x=x-15,y=y-15))
+                viewer._pan_move(SimpleNamespace(x=x+15,y=y+15))
+                assert viewer.canvas.find_withtag('region_selection')
+                viewer._pan_end(SimpleNamespace(x=x+15,y=y+15))
+                assert copied.call_count==1 and viewer.canvas.find_withtag('copy-confirmed')
+            viewer.select_edit_tool('회전');pump(120)
+            viewer._angle_entry.set('17.5');pump(100)
+            assert viewer._rotation_preview is not None
+            next(b for b in viewer._edit_parameters._actions.winfo_children()
+                 if b.winfo_class()=='TButton' and b.cget('text')=='적용').invoke()
+            pump(160)
+            assert viewer.rotation==107.5
+            viewer.undo_edit()
+            assert viewer.rotation==90
             viewer.end_edit_tool()
             thumbnail=viewer._make_thumb_pil(folder/'photo-0.png',72)
             assert thumbnail.size==(72,72) and thumbnail.getpixel((0,0))[3]==0
@@ -162,7 +210,7 @@ def run_workspace(viewer_type,report_path):
             assert not is_hidden(hidden_sample)
             viewer._on_close();viewer=None
             assert not errors,errors
-        results=dict(status='PASS',checks=['frozen viewer/editor','state retention','shared file list','inline highlight and undo/redo','six menus','800x600 bounds','breadcrumb links and four action icons','Ctrl/Shift grid events','no canvas resize on workspace switch','four-column default','fitted settings without scrollbars','small internal OCR/index/filter cards','native OCR cursor in frozen build','plain breadcrumb','drag selection and strong border','print icon','single status pixel display','grid scroll boundary','no heavy startup imports','real bundled filter ON/OFF closes dialog','immediate original thumbnails on OFF','one-page AI result','pixel swatch','four navigation icons','outlined normal brand/font-matched logo'],callback_errors=errors)
+        results=dict(status='PASS',checks=['single row edit and playlist, 4 size spinboxes','origin check and missing mark warning','frozen viewer/editor','state retention','shared file list','inline highlight and undo/redo','2.4 Shift ellipse, on-canvas text, MB, first-click copy, 17.5 degree rotation and undo','six menus','800x600 bounds','breadcrumb links and four action icons','Ctrl/Shift grid events','no canvas resize on workspace switch','four-column default','fitted settings without scrollbars','small internal OCR/index/filter cards','native OCR cursor in frozen build','plain breadcrumb','drag selection and strong border','print icon','single status pixel display','grid scroll boundary','no heavy startup imports','real bundled filter ON/OFF closes dialog','immediate original thumbnails on OFF','one-page AI result','pixel swatch','four navigation icons','outlined normal brand/font-matched logo'],callback_errors=errors)
     except Exception as exc:
         import traceback
         results=dict(status='FAIL',error=str(exc),traceback=traceback.format_exc(),callback_errors=errors)

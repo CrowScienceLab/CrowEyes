@@ -160,6 +160,10 @@ def check_regressions(folder: Path) -> None:
     require((250, 0, 750, 1000) == app.fit_print_rect((200, 400), (1000, 1000)), "Portrait print fit")
 
     viewer = object.__new__(app.CrowEyesImageViewer)
+    viewer._edit_tool = None
+    viewer.source_path = None
+    viewer._annotation_source = 'None'
+    viewer._annotation_ops = []
     viewer.flip_h, viewer.flip_v, viewer.rotation = True, False, 90
     viewer.brightness, viewer.contrast = 0.8, 1.15
     source = Image.new("RGBA", (80, 40), (180, 90, 30, 255))
@@ -175,6 +179,15 @@ def main() -> None:
         folder = Path(temp)
         check_svg(folder)
         check_regressions(folder)
+        gray = Image.new('I;16',(5,1))
+        gray.putdata([0,255,16384,32768,65535])
+        gray.save(folder/'gray.png',transparency=32768)
+        frame = app.load_source_image(folder/'gray.png',600,400)[0][0]
+        assert [frame.getpixel((n,0))[0] for n in range(5)]==[0,1,64,128,255]
+        assert frame.getpixel((3,0))[3]==0
+        Image.new('CMYK',(8,8),(0,255,255,0)).save(folder/'red.jpg')
+        frame = app.load_source_image(folder/'red.jpg',600,400)[0][0]
+        assert frame.getpixel((2,2))==(255,0,0,255)
         normal = Path(os.environ["CROWEYES_TEST_PSD"]) if os.environ.get("CROWEYES_TEST_PSD") else create_flat_psd(folder / "normal.psd", 320, 240)
         large = Path(os.environ["CROWEYES_TEST_LARGE_PSD"]) if os.environ.get("CROWEYES_TEST_LARGE_PSD") else create_flat_psd(folder / "large.psd", 2400, 1600)
         check_psd(normal, "normal PSD")

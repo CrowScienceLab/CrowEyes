@@ -39,13 +39,14 @@ def create_store_shortcut(icon_source,*,destination=None,icon_cache=None):
     if target.exists():raise FileExistsError('CrowEyes 바로가기가 이미 있습니다. 기존 파일은 유지했습니다.')
     icon=Path(icon_cache) if icon_cache else Path(os.environ.get('LOCALAPPDATA',str(Path.home())))/'CrowEyes'/'shortcut'/'CrowEyes.ico'
     icon.parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(icon_source,icon)
-    def quote(value):return "'"+str(value).replace("'","''")+"'"
     explorer=Path(os.environ.get('WINDIR','C:/Windows'))/'explorer.exe'
     command=("$ErrorActionPreference='Stop';$shell=New-Object -ComObject WScript.Shell;"
-             f"$link=$shell.CreateShortcut({quote(target)});$link.TargetPath={quote(explorer)};"
-             f"$link.Arguments={quote('shell:AppsFolder'+chr(92)+aumid)};"
-             f"$link.IconLocation={quote(str(icon)+',0')};$link.Description='CrowEyes';$link.Save()")
-    subprocess.run(['powershell.exe','-NoProfile','-NonInteractive','-Command',command],capture_output=True,
+             "$link=$shell.CreateShortcut($env:CROW_LINK);$link.TargetPath=$env:CROW_EXPLORER;"
+             "$link.Arguments=$env:CROW_ARGS;$link.IconLocation=$env:CROW_ICON;"
+             "$link.Description='CrowEyes';$link.Save()")
+    env=dict(os.environ,CROW_LINK=str(target),CROW_EXPLORER=str(explorer),
+             CROW_ARGS='shell:AppsFolder'+chr(92)+aumid,CROW_ICON=str(icon)+',0')
+    subprocess.run([str(Path(os.environ.get('SystemRoot','C:/Windows'))/'System32/WindowsPowerShell/v1.0/powershell.exe'),'-NoProfile','-NonInteractive','-Command',command],env=env,capture_output=True,
                    timeout=15,check=True,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
     if not target.exists():raise OSError('바로가기를 저장하지 못했습니다.')
     return target

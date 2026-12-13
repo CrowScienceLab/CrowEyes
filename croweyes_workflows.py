@@ -138,6 +138,16 @@ def open_image(path, preview=False, color=True):
                 im = Image.fromarray(thumb.data)
     else:
         im = _decode_raster(path, preview)
+    if im.mode in ('I;16','I;16B','I;16L','I;16N'):
+        # Pillow's direct conversion clips every sample above 255 to white.
+        key = im.info.get('transparency')
+        gray = im if im.mode=='I;16' else im.convert('I')
+        im = gray.point(lambda x:x*(1/257)+.5).convert('L')
+        if isinstance(key,int):
+            from PIL import ImageMath
+            alpha = ImageMath.lambda_eval(lambda p:(p['a']!=key)*255,a=gray.convert('I'))
+            im.putalpha(alpha.convert('L'))
+            im.info.pop('transparency',None)
     if color and im.info.get('icc_profile'):
         from PIL import ImageCms
         try:
@@ -187,9 +197,8 @@ def encode(image, suffix, quality=90, target_kib=0, preserve_exif=False):
         raise ValueError('지원하지 않는 출력 형식')
     from croweyes_editing import validate_size
     validate_size(*image.size)
-    rgba = image.convert('RGBA')
-    clean = Image.new('RGBA', rgba.size)
-    clean.paste(rgba)
+    clean = image.convert('RGBA')
+    clean.info.clear()
     if fmt in {'JPEG', 'BMP'}:
         rgb = Image.new('RGB', clean.size, 'white')
         rgb.paste(clean, mask=clean.getchannel('A'))
@@ -218,7 +227,9 @@ def encode(image, suffix, quality=90, target_kib=0, preserve_exif=False):
         if fmt not in {'JPEG', 'WEBP', 'AVIF'}:
             raise ValueError('목표 용량은 JPEG/WebP/AVIF에서 지원합니다.')
         budget = int(target_kib) * 1024
-        lo, hi, best = 1, int(quality), None
+        if len(result) <= budget:
+            return result
+        lo, hi, best = 1, int(quality)-1, None
         while lo <= hi:
             mid = (lo + hi) // 2
             data = attempt(mid)
@@ -254,6 +265,9 @@ def batch(paths, output, width, height, suffix, quality, prefix, cancel, progres
             break
         source = Path(source)
         try:
+            if width and height:
+                from croweyes_editing import validate_size
+                validate_size(width,height)
             image = open_image(source)
             if width and height:
                 if keep_ratio:

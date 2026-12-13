@@ -44,8 +44,21 @@ class WorkspaceToolbar(ttk.Frame):
             self.menu_row.add_cascade(label=label,menu=result)
             v._workspace_menus[label]=result
             return result
+        artwork = {'파일 열기':'open_image','폴더 열기':'folder','다른 이름으로 저장':'save',
+                   '품질·목표 용량 내보내기':'save','인쇄':'print','화면에 맞춤':'fit',
+                   '100% 보기':'actual','확대':'zoom_in','축소':'zoom_out','전체 화면':'fullscreen',
+                   '선택 이미지 2 / 4장 비교':'compare','실행 취소':'undo','재실행':'redo','원본 복원':'restore',
+                   '각도 조절…':'rotate_right','좌우 반전':'flip_h','상하 반전':'flip_v',
+                   '크기·비율 변경 후 저장':'resize','영역 선택 후 복사':'region','영역 선택 후 저장':'save',
+                   '객체 선택':'select_mark','텍스트':'text_mark','도형·펜':'annotation','형광펜':'highlight',
+                   '모자이크':'mosaic','편집 전후 비교':'compare'}
         def add(m,label,command,key=''):
-            m.add_command(label=label,command=v._action(command),accelerator=key)
+            kw = {}
+            if label in artwork:
+                icon = v._icons[artwork[label]]
+                m.__dict__.setdefault('_menu_images',[]).append(icon)
+                kw = dict(image=icon,compound='left')
+            m.add_command(label=label,command=v._action(command),accelerator=key,**kw)
         m=menu('파일')
         for label,cmd,key in [('파일 열기',v.open_file_dialog,'Ctrl+O'),('폴더 열기',v.open_folder_dialog,'Ctrl+Shift+O'),('다른 이름으로 저장',v.save_as,'Ctrl+S'),('품질·목표 용량 내보내기',v.quality_dialog,''),('인쇄',v.print_current_image,'Ctrl+P')]:add(m,label,cmd,key)
         m.add_separator();m.add_command(label='종료',command=v._on_close)
@@ -71,9 +84,9 @@ class WorkspaceToolbar(ttk.Frame):
         add(m,'편집 작업 공간',lambda:v.set_workspace('editor'))
         groups=[
             [('실행 취소',v.undo_edit,'Ctrl+Z'),('재실행',v.redo_edit,'Ctrl+Y'),('원본 복원',v.restore_original,'')],
-            [('오른쪽 회전',lambda:v.rotate(90),'Ctrl+R'),('왼쪽 회전',lambda:v.rotate(-90),'Ctrl+L'),('좌우 반전',v.toggle_flip_h,''),('상하 반전',v.toggle_flip_v,'')],
+            [('각도 조절…',lambda:v.select_edit_tool('회전'),'Ctrl+R'),('좌우 반전',v.toggle_flip_h,''),('상하 반전',v.toggle_flip_v,'')],
             [('크기·비율 변경 후 저장',lambda:v.select_edit_tool('크기·비율'),''),('영역 선택 후 복사',v.start_region_copy,''),('영역 선택 후 저장',lambda:v.start_region_copy('save'),'')],
-            [('주석',v.annotation_dialog,''),('형광펜',lambda:v.select_edit_tool('형광펜'),''),('모자이크',lambda:v.select_edit_tool('모자이크'),''),('편집 전후 비교',v.compare_before_after,'')],
+            [('객체 선택',lambda:v.select_edit_tool('선택'),''),('텍스트',lambda:v.select_edit_tool('텍스트'),''),('도형·펜',v.annotation_dialog,''),('형광펜',lambda:v.select_edit_tool('형광펜'),''),('모자이크',lambda:v.select_edit_tool('모자이크'),''),('편집 전후 비교',v.compare_before_after,'')],
         ]
         for group in groups:
             m.add_separator()
@@ -105,13 +118,13 @@ class WorkspaceToolbar(ttk.Frame):
         self._columns=None
         actions=[('open_image','열기','이미지 열기 (Ctrl+O)',v.open_file_dialog),('folder','폴더','폴더 열기',v.open_folder_dialog),('previous','이전','이전 사진',v.prev_image),('next','다음','다음 사진',v.next_image),('fit','화면맞춤','화면에 맞춤 (Ctrl+1)',v.fit_to_window),('zoom_out','축소','축소 (-)',lambda:v.zoom_by(1/1.15)),('actual','100%','100% 보기 (Ctrl+0)',v.actual_size),('zoom_in','확대','확대 (+)',lambda:v.zoom_by(1.15)),('play','재생','슬라이드쇼 (F5)',v.toggle_slideshow),('print','인쇄','현재 이미지 인쇄 (Ctrl+P)',v.print_current_image),('compare','비교','선택 이미지 2 / 4장 비교',v.compare_selected),('info','정보','사진 정보 패널 (F8)',v.toggle_info_panel)]
         if v._workspace_mode=='editor':
-            actions=[('undo','취소','실행 취소 (Ctrl+Z)',v.undo_edit),('redo','재실행','재실행 (Ctrl+Y)',v.redo_edit),('restore','원본','원본 복원',v.restore_original),('rotate_right','회전','오른쪽 회전',lambda:v.rotate(90)),('flip_h','좌우','좌우 반전',v.toggle_flip_h),('flip_v','상하','상하 반전',v.toggle_flip_v),('resize','크기','크기·비율 변경',lambda:v.select_edit_tool('크기·비율')),('copy','영역','영역 클립보드 복사',v.start_region_copy),('adjust','조정','밝기·대비',lambda:v.select_edit_tool('밝기·대비')),('print','인쇄','현재 편집 이미지 인쇄 (Ctrl+P)',v.print_current_image),('annotation','주석','주석: 글자·화살표·사각형',v.annotation_dialog),('highlight','형광펜','형광펜',lambda:v.select_edit_tool('형광펜')),('mosaic','모자이크','모자이크',lambda:v.select_edit_tool('모자이크')),('compare','전후','편집 전후 비교',v.compare_before_after),('save','저장','사본 저장',v.quality_dialog)]
+            actions=[('undo','취소','실행 취소 (Ctrl+Z)',v.undo_edit),('redo','재실행','재실행 (Ctrl+Y)',v.redo_edit),('restore','원본','원본 복원',v.restore_original),('rotate_right','회전','임의 각도 회전 (Ctrl+R)',lambda:v.select_edit_tool('회전')),('flip_h','좌우','좌우 반전',v.toggle_flip_h),('flip_v','상하','상하 반전',v.toggle_flip_v),('resize','크기','크기·비율 변경',lambda:v.select_edit_tool('크기·비율')),('copy','영역','영역 클립보드 복사',v.start_region_copy),('adjust','조정','밝기·대비',lambda:v.select_edit_tool('밝기·대비')),('print','인쇄','현재 편집 이미지 인쇄 (Ctrl+P)',v.print_current_image),('select_mark','선택','객체 선택 · 이동 · 크기 · 회전',lambda:v.select_edit_tool('선택')),('text_mark','텍스트','텍스트 추가',lambda:v.select_edit_tool('텍스트')),('annotation','도형','도형 · 화살표 · 자유 펜',v.annotation_dialog),('highlight','형광펜','형광펜',lambda:v.select_edit_tool('형광펜')),('mosaic','모자이크','모자이크',lambda:v.select_edit_tool('모자이크')),('compare','전후','편집 전후 비교',v.compare_before_after),('save','저장','사본 저장',v.quality_dialog)]
         v._slide_btn=None
         self._group_breaks={'previous','play'} if v._workspace_mode!='editor' else {'resize','compare'}
         self._dividers=[]
         for name,label,tip,command in actions:
             callback=command if name=='play' else v._action(command)
-            button=c._tool_button(self.buttons,"",tip,callback,0,v._icons['toolbar_'+name])
+            button=c._tool_button(self.buttons,"",tip,callback,0,v._icons['toolbar_'+('region' if name=='copy' else name)])
             button.configure(compound=tk.NONE, text="")
             button.tk.call(button._w,'configure','-style','Icon.Tool.TButton')
             v._toolbar_buttons.append(button)
@@ -142,12 +155,12 @@ class WorkspaceToolbar(ttk.Frame):
         if not self.winfo_exists() or not self.viewer._toolbar_buttons:return
         buttons=self.viewer._toolbar_buttons
         tile=max(b.winfo_reqwidth() for b in buttons)+4
-        cols=max(1,min(15,max(1,width)//tile))
+        cols=max(1,min(17,max(1,width)//tile))
         if cols==self._columns:return
         self._columns=cols
-        rows=(15+cols-1)//cols
+        rows=(17+cols-1)//cols
         self.configure(height=max(48,rows*(max(b.winfo_reqheight() for b in buttons)+6),self.viewer._brand_label.winfo_reqheight(),self.viewer._brand_logo_label.winfo_reqheight(),self.mode_switch.winfo_reqheight())+8)
-        for i in range(16):self.buttons.columnconfigure(i,minsize=tile if i<cols else 0)
+        for i in range(17):self.buttons.columnconfigure(i,minsize=tile if i<cols else 0)
         for i,b in enumerate(buttons):
             b.grid(row=i//cols,column=i%cols,padx=2,pady=3,sticky='ew')
         self.after_idle(self._paint_dividers)
@@ -199,6 +212,9 @@ class WorkspaceMixin(FileBrowserMixin,DockMixin,InlineEditorMixin):
     def _apply_theme(self):
         super()._apply_theme()
         self._style_browser_menus()
+        if getattr(self,'_edit_parameters',None) is not None and self._edit_tool:
+            from croweyes_edit_controls import recolor
+            recolor(self)
         t=self._theme()
         for m in list(getattr(self,'_workspace_menus',{}).values())+list(getattr(self,'_workspace_submenus',[])):
             try:m.configure(bg=t['panel'],fg=t['fg'],activebackground=t['select'],activeforeground=t['select_fg'],selectcolor=t['accent'],bd=0,font=('맑은 고딕',9))

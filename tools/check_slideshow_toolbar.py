@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import re
+from tkinter.font import Font
 import sys
 import tempfile
 import time
@@ -93,10 +94,11 @@ def main() -> None:
         viewer.update_idletasks()
         assert len(viewer._toolbar_buttons) >= 12
         assert viewer._brand_label.cget("text") == "CrowEyes"
-        assert viewer._icons["eye"].width() == 48
-        assert viewer._icons["eye"].height() == 48
+        expected = Font(root=viewer,family="Segoe UI",size=20,weight="normal").metrics("linespace")
+        assert viewer._icons["eye"].width() == expected
+        assert viewer._icons["eye"].height() == expected
         assert all(hasattr(button, "_croweyes_tooltip") for button in viewer._toolbar_buttons)
-        assert all(re.search(r"[가-힣]", str(button.cget("text"))) for button in viewer._toolbar_buttons), "toolbar command caption is missing"
+        assert all(not b.cget("text") and re.search(r"[가-힣]",str(b._croweyes_tooltip.text)) for b in viewer._toolbar_buttons)
         assert all(viewer.tk.call('image', 'width', button.cget('image')[0]) == 36 for button in viewer._toolbar_buttons)
         assert "Ctrl+O" in viewer._toolbar_buttons[0]._croweyes_tooltip.text
         hover_button = viewer._toolbar_buttons[0]
@@ -126,7 +128,8 @@ def main() -> None:
         toolbar_images = {str(button.cget("image")) for button in viewer._toolbar_buttons}
         assert str(viewer._icons["previous"]) not in toolbar_images
         assert str(viewer._icons["next"]) not in toolbar_images
-        assert viewer._icons["eye"].width() == 48
+        expected = Font(root=viewer,family="Segoe UI",size=20,weight="normal").metrics("linespace")
+        assert viewer._icons["eye"].width() == expected
         assert viewer.toolbar.winfo_rooty() < viewer.navigation_bar.winfo_rooty()
         viewer.toggle_image_fullscreen()
         pump(viewer, 20)
@@ -140,7 +143,7 @@ def main() -> None:
         pump(viewer, 30)
         toolbar_right = max(button.winfo_rootx() + button.winfo_width() for button in viewer._toolbar_buttons)
         assert toolbar_right <= viewer.winfo_rootx() + viewer.winfo_width(), toolbar_right
-        assert all(button.winfo_ismapped() and button.cget('text') for button in viewer._toolbar_buttons)
+        assert all(button.winfo_ismapped() and not button.cget('text') for button in viewer._toolbar_buttons)
         assert viewer._zoom_label.winfo_rootx() > viewer.status.winfo_rootx()
         assert viewer._path_label.winfo_rootx() > viewer._zoom_label.winfo_rootx()
         assert viewer._brightness_scale.winfo_rootx() > viewer._path_label.winfo_rootx()

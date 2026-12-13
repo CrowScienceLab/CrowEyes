@@ -54,7 +54,7 @@ entries=[c for c in viewer._edit_parameters.winfo_children() if isinstance(c,mod
 sizes=[];original_save=viewer.quality_dialog
 viewer.quality_dialog=lambda image=None,**kwargs:sizes.append(image.size)
 for entry,value in zip(entries,('1280','800')):entry.delete(0,'end');entry.insert(0,value)
-save=next(c for c in viewer._edit_parameters.winfo_children() if isinstance(c,module.ttk.Button) and c.cget('text')=='저장')
+save=next(c for c in viewer._edit_parameters._actions.winfo_children() if isinstance(c,module.ttk.Button) and c.cget('text')=='저장')
 save.invoke();assert sizes[-1]==(1280,800)
 next(c for c in viewer._edit_parameters.winfo_children() if isinstance(c,module.ttk.Checkbutton)).invoke()
 for entry,value in zip(entries,('100','200')):entry.delete(0,'end');entry.insert(0,value)

@@ -17,8 +17,8 @@ def recognize(image, cancel=None):
         image.thumbnail((2500,2500))
         image.save(path)
         # Execute our packaged command without changing the machine's script policy.
-        command = '& {\n' + script.read_text(encoding='utf-8') + '\n} -ImagePath \'' + str(path).replace("'", "''") + "'"
-        process = subprocess.Popen(['powershell.exe','-NoProfile','-NonInteractive','-Command',command],stdout=subprocess.PIPE,stderr=subprocess.PIPE,creationflags=subprocess.CREATE_NO_WINDOW)
+        command = '& {\n' + script.read_text(encoding='utf-8') + '\n} -ImagePath $env:CROW_INPUT'
+        process = subprocess.Popen([str(Path(os.environ.get('SystemRoot','C:/Windows'))/'System32/WindowsPowerShell/v1.0/powershell.exe'),'-NoProfile','-NonInteractive','-Command',command],env=dict(os.environ,CROW_INPUT=str(path)),stdout=subprocess.PIPE,stderr=subprocess.PIPE,creationflags=subprocess.CREATE_NO_WINDOW)
         deadline = time.monotonic() + 60
         while True:
             try:

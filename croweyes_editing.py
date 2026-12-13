@@ -21,6 +21,13 @@ def validate_update_url(url):
     return url
 
 
+def mb_budget(value):
+    value = float(value)
+    if value != 0 and not .01 <= value <= 10:
+        raise ValueError('목표 용량은 0 또는 0.01~10 MB로 입력하세요.')
+    return int(value * 1_000_000 / 1024)
+
+
 def validate_size(width, height):
     width, height = int(width), int(height)
     if min(width, height) < 1 or max(width, height) > MAX_EXPORT_SIDE:

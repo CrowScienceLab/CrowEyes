@@ -20,8 +20,8 @@ class FeaturesMixin:
         self._provenance_values = {}
         self._tool_cancels = []
         super().__init__(*args, **kwargs)
-        self.bind('<Control-z>', lambda e: self.undo_edit())
-        self.bind('<Control-y>', lambda e: self.redo_edit())
+        self.bind('<Control-z>', lambda e: self._file_shortcut(e,self.undo_edit))
+        self.bind('<Control-y>', lambda e: self._file_shortcut(e,self.redo_edit))
 
     def _window(self, title, size=None):
         from croweyes_dialogs import EmbeddedDialog
@@ -372,26 +372,38 @@ class FeaturesMixin:
     def _save_display_image(self, destination, image=None):
         self.quality_dialog(image=image, destination=destination)
 
-    def quality_dialog(self, image=None, destination=None):
+    def quality_dialog(self, image=None, destination=None, target_mb=None):
         if image is None:
             image = self.display_image
         if image is None:
             return
         from croweyes_workflows import encode, atomic_write
         # A snapshot is made only while the user explicitly edits/exports.
+        original = Path(self.source_path).resolve() if self.source_path else None
         image = image.copy()
         win, frame = self._window('저장 품질·메타데이터', '760x600')
         saved = self.settings.get('export_preset', {})
         quality = tk.IntVar(value=saved.get('quality',90))
-        budget = tk.StringVar(value=str(saved.get('target_kib',0)))
-        fmt = tk.StringVar(value=Path(destination).suffix if destination else '.jpg')
+        budget = tk.StringVar(value=str(0 if target_mb is None else target_mb))
+        fmt = tk.StringVar(value=Path(destination).suffix.lower() if destination else '.jpg')
         preserve = tk.BooleanVar(value=False)
         ttk.Label(frame,text='형식').pack()
         ttk.Combobox(frame,textvariable=fmt,values=['.jpg','.png','.webp','.avif','.bmp','.tiff'],state='readonly').pack()
         ttk.Scale(frame,from_=1,to=100,variable=quality).pack(fill='x')
         ttk.Label(frame,textvariable=quality).pack()
-        ttk.Label(frame,text='목표 KiB (0: 제한 없음)').pack()
-        ttk.Entry(frame,textvariable=budget).pack()
+        limit_label = ttk.Label(frame)
+        limit_label.pack()
+        limit = ttk.Spinbox(frame,textvariable=budget,from_=0,to=10,increment=.01,format='%.2f')
+        limit.pack()
+        def sync_limit(*_):
+            enabled = fmt.get() in ('.jpg','.jpeg','.webp','.avif')
+            if not enabled:
+                budget.set('0.00')
+            limit.configure(state='normal' if enabled else 'disabled')
+            limit_label.configure(text='그림 최대 용량 · 0~10 MB · 0은 제한 없음' if enabled else
+                                  '용량 제한은 JPEG / WebP / AVIF에서만 지원합니다.')
+        fmt.trace_add('write',sync_limit)
+        sync_limit()
         ttk.Checkbutton(frame,text='EXIF/GPS 보존 (기본값: 제거)',variable=preserve).pack()
         ttk.Label(frame,text='변경된 이미지의 이전 C2PA 인증 정보는 보존하지 않습니다.').pack()
         preview = ttk.Label(frame)
@@ -400,7 +412,8 @@ class FeaturesMixin:
         info.pack()
 
         def values():
-            q,b = int(quality.get()),int(budget.get())
+            from croweyes_editing import mb_budget
+            q,b = int(quality.get()),mb_budget(budget.get())
             if not 1 <= q <= 100 or b < 0:
                 raise ValueError('품질·목표 용량을 확인하세요.')
             return fmt.get(),q,b,preserve.get()
@@ -413,6 +426,8 @@ class FeaturesMixin:
                     target = filedialog.asksaveasfilename(parent=win,initialfile=Path(destination).name if destination else 'image'+suffix,defaultextension=suffix,filetypes=[('Image','*'+suffix)])
                     if not target:
                         return
+                    if Path(target).resolve() in (original,self.source_path):
+                        raise ValueError('원본을 보호하기 위해 다른 파일 이름을 선택하세요.')
                     if Path(target).suffix.lower() != suffix:
                         raise ValueError('선택 형식과 파일 확장자를 맞춰 주세요.')
                 def work(c,p):
@@ -425,20 +440,20 @@ class FeaturesMixin:
                 def done(data):
                     if not data or not win.winfo_exists():
                         return
-                    info.configure(text=f'{len(data)/1024:.1f} KiB'+(' · 저장 완료' if save else ' · 예상 저장 용량'))
+                    info.configure(text=f'{len(data)/1_000_000:.3f} MB'+(' · 저장 완료' if save else ' · 예상 저장 용량'))
                     with Image.open(io.BytesIO(data)) as result:
                         result.thumbnail((650,320))
                         preview.image = ImageTk.PhotoImage(result)
                         preview.configure(image=preview.image)
                     if save:
-                        self.settings['export_preset']={'quality':q,'target_kib':b}
+                        self.settings['export_preset']={'quality':q}
                 self._job('저장' if save else '압축 미리보기',work,done)
             except Exception as exc:
                 messagebox.showerror('저장',str(exc),parent=win)
         buttons=ttk.Frame(frame)
         buttons.pack()
         ttk.Button(buttons,text='미리보기',command=run).pack(side='left')
-        ttk.Button(buttons,text='저장',command=lambda:run(True)).pack(side='left')
+        self._icon_tip(ttk.Button(buttons,text='저장',image=self._icons['save'],compound='none',width=0,command=lambda:run(True)),'저장').pack(side='left')
 
     def metadata_dialog(self):
         if not self.source_path:

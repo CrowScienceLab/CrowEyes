@@ -10,7 +10,11 @@ ROOT=Path(__file__).resolve().parents[1]
 data=json.loads((ROOT/'version.json').read_text())
 version=data['version']
 release=ROOT/'release'/f'review-v{version}'
-distribution=ROOT/'dist'/f'review-v{version}'/'CrowEyes'
+if len(sys.argv)>2:
+    release=Path(sys.argv[2]).resolve()
+distribution=release/'CrowEyes'
+if not distribution.is_dir():
+    distribution=ROOT/'dist'/f'review-v{version}'/'CrowEyes'
 assert json.loads((distribution/'_internal/version.json').read_text())==data
 assert json.loads((distribution/'_internal/extensions.json').read_text())==json.loads((ROOT/'extensions.json').read_text())
 for name in ('c2pa','numpy','onnxruntime','rawpy','tokenizers','pillow_heif'):

@@ -1,8 +1,12 @@
-# CrowEyes Image Viewer 2.3
+# CrowEyes Image Viewer 2.4
 
 Windows 10/11 x64용 이미지 뷰어입니다. 빠른 사진 탐색을 중심으로 편집·OCR·사진 정리 도구를 필요한 순간에 사용할 수 있습니다. 제작자는 Crow Science Lab입니다.
 
-[GitHub 최신 다운로드](https://github.com/CrowScienceLab/CrowEyes/releases/latest) · [Microsoft Store](https://apps.microsoft.com/detail/9NNHX36VPSQZ) · [2.3 변경 내역](RELEASE_NOTES_v2.3.0.md)
+[GitHub 최신 다운로드](https://github.com/CrowScienceLab/CrowEyes/releases/latest) · [Microsoft Store](https://apps.microsoft.com/detail/9NNHX36VPSQZ) · [2.4 변경 내역](RELEASE_NOTES_v2.4.0.md)
+
+## 2.4의 주요 개선
+
+편집 도구와 파일 목록 헤더를 한 줄로 정리했습니다. 크기와 배율을 직접 입력하거나 70%, 50%, 35%를 선택할 수 있습니다. 그림 최대 용량은 0~10 MB 로그 슬라이더와 숫자 입력으로 설정합니다. 사진 위에 글자와 도형을 넣고 선택한 객체를 이동·회전·반전할 수 있습니다. 자유 펜, 형광펜, 모자이크와 흐림을 지원합니다. 사진을 원하는 각도로 돌려 미리 볼 수 있으며 영역 복사 시 선택 범위와 크기가 표시됩니다.
 
 ## 2.3의 주요 개선
 
@@ -36,6 +40,6 @@ OCR 색인은 로컬 catalog.sqlite3에 저장하며 클립보드에 자동 복�
 
 RAW는 내장 미리보기이며 현상 도구가 아닙니다. HEIC/HEIF는 Windows 코덱, EPS는 외부 Ghostscript가 필요합니다. 고해상도 뷰어 편집·저장은 표시 미리보기 픽셀 기준이고 원본 픽셀 변환은 일괄 변환을 사용하세요. 분할 인쇄는 여백을 잘라 이어 붙이는 방식으로 겹침·재단 마크 옵션은 없습니다.
 
-앱·설치형·Portable 버전은 2.3.0, 예정 GitHub 태그는 v2.3.0, Store 검토 패키지는 2.3.0.0입니다. 버전 원본은 version.json입니다.
+앱·설치형·Portable 버전은 2.4.0, GitHub 태그는 v2.4.0, Store 패키지는 2.4.0.0입니다. 버전 원본은 version.json입니다.
 
-[빌드 안내](docs/BUILD_V2.md) · [2.3 검토·검증 기록](docs/REVIEW_V2_3.md) · [개인정보](PRIVACY.md) · [라이선스](THIRD_PARTY_NOTICES.md) · [Windows 실행 안내](WINDOWS_SECURITY.md)
+[빌드 안내](docs/BUILD_V2.md) · [2.4 릴리스 안내](RELEASE_NOTES_v2.4.0.md) · [개인정보](PRIVACY.md) · [라이선스](THIRD_PARTY_NOTICES.md) · [Windows 실행 안내](WINDOWS_SECURITY.md)

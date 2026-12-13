@@ -19,6 +19,7 @@ def descendants(w):
 try:
  pump(800)
  win=m.PrintPreview(v);win.geometry('1000x600');pump(300)
+ assert win.preview.cget('bg')==v._theme()['panel_alt'] and win.close_button._croweyes_tooltip
  actions=[w for w in descendants(win) if w.__class__.__name__=='Button' and w.cget('text') in ('인쇄','닫기')]
  assert len(actions)==2
  for b in actions:assert b.winfo_ismapped() and b.winfo_rooty()+b.winfo_height()<=win.winfo_rooty()+win.winfo_height(), '인쇄/닫기 버튼이 창 아래로 잘림'

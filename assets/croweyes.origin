@@ -1,0 +1,32 @@
+{
+  "origin": "Crow Science Lab / CrowEyes / CE-24-6AD8E39B",
+  "sources": {
+    "CrowEyes_Image_Viewer_2.0.py": "f36bf742643bea64499ad17e03c7e9fa655366d1c562968a6c6fd481d105d107",
+    "croweyes_annotation.py": "c4838bab4b246d1a5691a9a3f8acfc325a87df2be97eab915659e3d93f59c148",
+    "croweyes_browser.py": "cbce5eecf2ab9bced6ac5a6f3756efd64dd81eac40b7500e8050dd844f6fbdcc",
+    "croweyes_compare.py": "b94308399b46c0760e8f094f4c815ec481ea915be300ae4f028bdc23eaa8e17c",
+    "croweyes_decode.py": "807e204e51d47e6d788ae74d2e4a7ed8bc081da0e535cf8cd35b7575bdbf765d",
+    "croweyes_dialogs.py": "dd6d8e3fd5e0844a440afe4ff5b42a7c66ff74769f134db70d1159fede1dd2fb",
+    "croweyes_dock.py": "7a60519be8ab74de4623047b80cfffdfd83713c6e2df657f20c7294d9192aef2",
+    "croweyes_edit_controls.py": "a08cf965f6834ff13ee8695a301d695f13c35b8d786ad4cec6c42055dc62210f",
+    "croweyes_editing.py": "ec3e9a2373ad27648d14319835f94b65913507569d1aa5a708f9053631080f37",
+    "croweyes_extensions.py": "75228a8704914c33f65a00404e05669c134d00e53eaa6da16a99668719f99f07",
+    "croweyes_files.py": "b89de447670aa0427cadf9e37da3c83e081029edde781c67bf7dd7569bbba0f3",
+    "croweyes_icons.py": "23b9042f967b96f767e4b7d3d15525e39ef5967ec11fafb5101ce4650b8c92a3",
+    "croweyes_inline.py": "74bd46c63f4858261bd43e495e5481b98f22f3d83723e66b3bdf982c603940d9",
+    "croweyes_ocr.py": "98087a3c067ad6a7c6f93c62aad652efbe0ebd2779aea64bee510a2187e129c3",
+    "croweyes_onboarding.py": "38201a6cc43c92dc740f2d2bc3a5658ff656e46fabbd9967a20227cf00d04f88",
+    "croweyes_print_ui.py": "693ed90092b07d4b3a211726064304dfd0123a44081b2a9e0d2bc6a8b24b06f8",
+    "croweyes_printing.py": "4e892cc0e0be4263a5323b754b726d4e9fa7628aae2f361cb4f58f0dcbacf72d",
+    "croweyes_provenance.py": "2b6773848f8c5502399c254370afbfcb7b2b873b51708c822addaaf4e6b85f71",
+    "croweyes_release_checks.py": "a46caf216960a5465930820b6c71ca1f8037aa20fad7cfa9caff3107ec5a156e",
+    "croweyes_safety.py": "129a91451bb467e208df39d3414e1ae9196736bc4147caa58b4e407a973b73e3",
+    "croweyes_thumbnails.py": "2174c07b88240839886011b85a973b4a37a41277f0f23126851a0dce9e20374f",
+    "croweyes_tools_ui.py": "bf53a6ea07a005e827357f71a1036aab174e7a4acce3a8c4475ecb591471c944",
+    "croweyes_updates.py": "d2c8f558216fc9d599005566cb4d051c971bf6377190284aeb9a9ac487dd8c49",
+    "croweyes_windows_image.py": "8f5a0b8f00d54b61027d7036f7c2b8dab2a4525734d68e205b05126de433c983",
+    "croweyes_workflows.py": "750c99db94996d52985f71f81c33cf9d3223884352ac543f833d98012d740e38",
+    "croweyes_workspace.py": "f7bbf53e645919f770eb8f8ff39266e8618c3e01cbfdaa91b4ee93990eae7971"
+  },
+  "version": "2.4.0"
+}

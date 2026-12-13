@@ -20,7 +20,8 @@ class FileBrowserMixin:
         for title, icon, attr in [('정렬', 'sort', '_browser_sort_menu'), ('보기', 'view', '_browser_view_menu')]:
             button = ttk.Menubutton(header, text=title, image=self._icons[icon], compound='left',width=0,
                                     style='Browser.TMenubutton', padding=(2, 2))
-            button.pack(side='left', padx=(3, 0))
+            self._icon_tip(button,title)
+            button.pack(side='left', padx=(1, 0))
             menu = tk.Menu(button, tearoff=False)
             button.configure(menu=menu)
             setattr(self, attr, menu)
@@ -53,9 +54,13 @@ class FileBrowserMixin:
         style.configure('Browser.TMenubutton', background=t['panel'],foreground=t['fg'],
                         borderwidth=0, relief='flat', font=('맑은 고딕',9),padding=(2,2))
         style.map('Browser.TMenubutton',background=[('active',t['select'])],foreground=[('active',t['select_fg'])])
+        style.layout('Compact.Browser.TMenubutton',[('Menubutton.padding',{'children':[
+            ('Menubutton.label',{'sticky':'nswe'})]})])
         for button,icon in getattr(self,'_browser_menu_buttons',[]):
             button.configure(image=self._icons[icon])
             button.tk.call(button._w,'configure','-style','Browser.TMenubutton')
+        if hasattr(self,'_layout_browser_header'):
+            self._layout_browser_header()
         for attr in ('_browser_sort_menu','_browser_view_menu'):
             menu=getattr(self,attr,None)
             if menu:menu.configure(bg=t['panel'],fg=t['fg'],activebackground=t['select'],

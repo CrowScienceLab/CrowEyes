@@ -117,8 +117,8 @@ for theme in ('bright_sky_blue','white_light_pink','croweyes_dark'):
   if isinstance(label,m.ttk.Label):assert label.cget('style')=='Chrome.TLabel'
 menu=v._workspace_menus['편집']
 entries=[(menu.type(i),menu.entrycget(i,'label') if menu.type(i)!='separator' else '') for i in range(menu.index('end')+1)]
-start=entries.index(('command','주석'));assert entries[start-1][0]=='separator'
-assert [label for kind,label in entries[start:]]==['주석','형광펜','모자이크','편집 전후 비교']
+start=entries.index(('command','객체 선택'));assert entries[start-1][0]=='separator'
+assert [label for kind,label in entries[start:]]==['객체 선택','텍스트','도형·펜','형광펜','모자이크','편집 전후 비교']
 assert sum(kind=='separator' for kind,label in entries)==4
 assert sum(v._workspace_menus['정리'].type(i)=='separator' for i in range(v._workspace_menus['정리'].index('end')+1))==4
 assert m.DEFAULT_SETTINGS['auto_check_updates'] and m.DEFAULT_SETTINGS['auto_register_associations']

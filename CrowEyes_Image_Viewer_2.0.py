@@ -125,6 +125,7 @@ def _tk_init_with_anaconda_msgcat(root: tk.Tk, *args, **kwargs) -> None:
 APP_NAME = "CrowEyes Image Viewer"
 APP_VERSION = json.loads(resource_path('version.json').read_text(encoding='utf-8'))['version']
 # Numeric release version keeps updates discoverable by legacy numeric-only clients.
+ORIGIN_MARK = 'Crow Science Lab / CrowEyes / CE-24-6AD8E39B'
 APP_UPDATE_VERSION = APP_VERSION
 APP_TITLE = f"{APP_NAME} {APP_VERSION}"
 GITHUB_REPOSITORY = "CrowScienceLab/CrowEyes"
@@ -1349,7 +1350,7 @@ class CrowEyesIconSet:
             "flip_v", "brightness", "contrast", "theme", "panel", "shortcuts",
             "slideshow", "close", "print", "up", "refresh", "search", "view",
             "sort", "ascending", "descending", "copy", "delete", "rename", "location",
-            "computer", "ai_generated", "shield", "ocr_region", "index", "undo", "redo", "compare", "annotation", "highlight", "mosaic", "adjust", "restore", "resize", "hidden", "visible",
+            "computer", "ai_generated", "shield", "ocr_region", "index", "undo", "redo", "compare", "select_mark", "text_mark", "edit_mark", "region", "annotation", "highlight", "mosaic", "adjust", "restore", "resize", "hidden", "visible",
         )
         for name in toolbar_icons:
             self.images[name] = self._render(name, 24)
@@ -1964,7 +1965,7 @@ class PlaylistPanel(ttk.Frame):
         self.viewer = viewer
         header = ttk.Frame(self, style="Panel.TFrame")
         header.pack(fill=tk.X)
-        ttk.Label(header, text="파일 목록", style="Section.TLabel").pack(side=tk.LEFT)
+        title = ttk.Label(header, text="파일 목록", style="Section.TLabel")
         close = tk.Button(
             header, image=viewer._icons["close"], command=viewer.hide_playlist_panel,
             bd=0, relief=tk.FLAT, cursor="hand2", padx=3, pady=3,
@@ -1973,13 +1974,36 @@ class PlaylistPanel(ttk.Frame):
         close.pack(side=tk.RIGHT)
         viewer._playlist_close_btn = close
         ToolTip(close, "플레이리스트 닫기")
-        ttk.Label(
-            header, textvariable=viewer._playlist_count_var, style="Badge.TLabel",
-        ).pack(side=tk.RIGHT, padx=(2, 6))
-
-        controls_row = ttk.Frame(self, style="Panel.TFrame", padding=(0, 6, 0, 2))
-        controls_row.pack(fill=tk.X)
-        viewer.build_browser_menus(controls_row)
+        count = ttk.Label(header,textvariable=viewer._playlist_count_var,style='Badge.TLabel')
+        ToolTip(count,viewer._playlist_count_var.get)
+        title.pack(side=tk.LEFT)
+        viewer.build_browser_menus(header)
+        count.pack(side=tk.RIGHT)
+        def compact(*_):
+            width = header.winfo_width()-close.winfo_reqwidth()
+            text = viewer._playlist_count_var.get()
+            def measure(font,value):
+                return int(header.tk.call('font','measure',font,value))
+            # Fit the title and count around two 24px icons before adding captions.
+            size = min(18,max(10,(width-52)//7))
+            font = ('맑은 고딕',-size,'bold')
+            full = width >= measure(font,'파일 목록'+text)+80
+            caption = '파일 목록' if full else '목록'
+            while size>10 and measure(font,caption+text)+58>width:
+                size -= 1
+                font = ('맑은 고딕',-size,'bold')
+            title.configure(text=caption,font=font,padding=0)
+            count.configure(font=font,padding=(1,2))
+            room = width-measure(font,caption+text)-10
+            for button,icon in viewer._browser_menu_buttons:
+                small = room<100
+                style = 'Compact.Browser.TMenubutton' if small else 'Browser.TMenubutton'
+                captions = room>=102+measure(('맑은 고딕',9),'정렬보기')
+                button.tk.call(button._w,'configure','-style',style,'-padding',(0 if small else 2,2),
+                               '-compound','left' if captions else 'none')
+        viewer._layout_browser_header = compact
+        header.bind('<Configure>',compact)
+        viewer._playlist_count_var.trace_add('write',compact)
         ttk.Separator(self).pack(fill=tk.X, pady=(4, 0))
 
         viewer.list_container = ttk.Frame(self, style="Panel.TFrame")
@@ -2278,7 +2302,7 @@ class CrowEyesImageViewer(tb.Window):
         self._region_rect: Optional[int] = None
         self.brightness: float = 1.0
         self.contrast: float = 1.0
-        self.rotation: int = 0
+        self.rotation: float = 0
         self.flip_h: bool = False
         self.flip_v: bool = False
         self.slideshow_job: Optional[str] = None
@@ -2432,7 +2456,8 @@ class CrowEyesImageViewer(tb.Window):
         self._style_canvas_nav_button(following)
         self._style_zoom_hud()
         navigable = self.display_image is not None or self._content_safety_status in {BLOCKED, ERROR}
-        if len(self.folder_files) >= 2 and navigable:
+        editing = getattr(self,'_edit_tool',None) or self._region_copy_mode
+        if len(self.folder_files) >= 2 and navigable and not editing:
             previous.place(relx=0.0, rely=0.5, x=12, anchor="w")
             following.place(relx=1.0, rely=0.5, x=-12, anchor="e")
             previous.lift()
@@ -2442,7 +2467,7 @@ class CrowEyesImageViewer(tb.Window):
             following.place_forget()
         hud = getattr(self, "_zoom_hud", None)
         if hud is not None:
-            if self.display_image is not None and not self._image_fullscreen:
+            if self.display_image is not None and not self._image_fullscreen and not editing:
                 hud.place(relx=1.0, rely=1.0, x=-12, y=-12, anchor="se")
                 hud.lift()
             else:
@@ -2491,6 +2516,10 @@ class CrowEyesImageViewer(tb.Window):
         self._action(lambda: self.zoom_by(factor))()
         return "break"
 
+    def _icon_tip(self, widget, text):
+        widget._croweyes_tooltip = ToolTip(widget, text)
+        return widget
+
     def _file_shortcut(self, event, command):
         if isinstance(event.widget, (tk.Entry, tk.Text, ttk.Entry, ttk.Spinbox, ttk.Combobox)):
             return None
@@ -2504,18 +2533,18 @@ class CrowEyesImageViewer(tb.Window):
         self.bind("<Control-s>", lambda e: self._action(self.save_as)())
         self.bind("<Control-p>", lambda e: self._action(self.print_current_image)())
         self.bind("<Control-P>", lambda e: self._action(self.print_current_image)())
-        self.bind("<Left>", lambda e: self._action(self.prev_image)())
-        self.bind("<Right>", lambda e: self._action(self.next_image)())
-        self.bind("<Home>", lambda e: self._action(lambda: self.goto_index(0))())
-        self.bind("<End>", lambda e: self._action(lambda: self.goto_index(len(self.folder_files) - 1))())
+        self.bind("<Left>", lambda e: self._file_shortcut(e, self._action(self.prev_image)))
+        self.bind("<Right>", lambda e: self._file_shortcut(e, self._action(self.next_image)))
+        self.bind("<Home>", lambda e: self._file_shortcut(e, self._action(lambda: self.goto_index(0))))
+        self.bind("<End>", lambda e: self._file_shortcut(e, self._action(lambda: self.goto_index(len(self.folder_files) - 1))))
         self.bind("<Control-0>", lambda e: self._action(self.actual_size)())
         self.bind("<Control-1>", lambda e: self._action(self.fit_to_window)())
         self.bind("<plus>", lambda e: self._keyboard_zoom(e, 1.15))
         self.bind("<KP_Add>", lambda e: self._keyboard_zoom(e, 1.15))
         self.bind("<minus>", lambda e: self._keyboard_zoom(e, 1 / 1.15))
         self.bind("<KP_Subtract>", lambda e: self._keyboard_zoom(e, 1 / 1.15))
-        self.bind("<Control-r>", lambda e: self._action(lambda: self.rotate(90))())
-        self.bind("<Control-l>", lambda e: self._action(lambda: self.rotate(-90))())
+        self.bind("<Control-r>", lambda e: self._file_shortcut(e, self._action(lambda: self.select_edit_tool("회전"))))
+        self.bind("<Control-l>", lambda e: self._file_shortcut(e, self._action(lambda: self.rotate(-90))))
         self.bind("<F5>", lambda e: self.toggle_slideshow())
         self.bind("<F11>", lambda e: self.toggle_image_fullscreen())
         self.bind("<F8>", lambda e: self.toggle_info_panel())
@@ -2525,7 +2554,7 @@ class CrowEyesImageViewer(tb.Window):
         self.bind("<Control-C>", lambda e: self._file_shortcut(e, self.copy_selected_files))
         self.bind("<F2>", lambda e: self._file_shortcut(e, self.rename_selected_file))
         self.bind("<Delete>", lambda e: self._file_shortcut(e, self.delete_selected_files))
-        self.bind("<space>", lambda e: self.toggle_animation())
+        self.bind("<space>", lambda e: self._file_shortcut(e, self.toggle_animation))
 
     def _activate_viewer_window(self) -> None:
         """Bring a file-association launch forward and focus the image canvas."""
@@ -2581,6 +2610,9 @@ class CrowEyesImageViewer(tb.Window):
 
     def _escape(self) -> None:
         self._stop_slideshow()
+        if self.canvas.find_withtag("copy-confirmed"):
+            self.canvas.delete("copy-confirmed")
+            return
         if self._region_copy_mode:
             self._cancel_region_copy()
             self.status.configure(text="영역 선택 복사를 취소했습니다")
@@ -3952,7 +3984,7 @@ class CrowEyesImageViewer(tb.Window):
         if self.flip_v:
             img = ImageOps.flip(img)
         if self.rotation % 360:
-            img = img.rotate(-self.rotation, expand=True)
+            img = img.rotate(-self.rotation, expand=True, resample=Image.Resampling.BICUBIC)
         if abs(self.brightness - 1.0) > 1e-3:
             img = ImageEnhance.Brightness(img).enhance(self.brightness)
         if abs(self.contrast - 1.0) > 1e-3:
@@ -4083,7 +4115,7 @@ class CrowEyesImageViewer(tb.Window):
         self.redraw()
         self._update_info()
 
-    def rotate(self, degrees: int) -> None:
+    def rotate(self, degrees: float) -> None:
         self.rotation = (self.rotation + degrees) % 360
         self._rotation_text_var.set(f"{self.rotation}°")
         self._rebuild_display()
@@ -4126,25 +4158,15 @@ class CrowEyesImageViewer(tb.Window):
         self._interrupt_slideshow()
         if self._region_copy_mode:
             self._region_start = (event.x, event.y)
-            if self._region_rect is not None:
-                self.canvas.delete(self._region_rect)
-            self.canvas.delete('region_outline')
-            self.canvas.create_rectangle(event.x,event.y,event.x,event.y,outline='#101820',width=7,tags=('region_outline',))
-            self._region_rect = self.canvas.create_rectangle(
-                event.x, event.y, event.x, event.y,
-                outline="#FFD84A", width=3, dash=(8, 3),
-                tags=("region_selection",),
-            )
+            self._paint_region(event.x,event.y)
             return "break"
+        self.canvas.delete("copy-confirmed")
         self.pan_start = (event.x, event.y)
         self.canvas.configure(cursor="fleur")
 
     def _pan_move(self, event) -> None:
         if self._region_copy_mode and self._region_start is not None:
-            x0, y0 = self._region_start
-            if self._region_rect is not None:
-                self.canvas.coords(self._region_rect, x0, y0, event.x, event.y)
-                self.canvas.coords("region_outline", x0, y0, event.x, event.y)
+            self._paint_region(event.x,event.y)
             return "break"
         if self.pan_start is None:
             return
@@ -4188,7 +4210,9 @@ class CrowEyesImageViewer(tb.Window):
         menu.add_command(label="선택 영역 글자 인식", command=self.ocr_region)
         self.install_tools_menu(menu)
         menu.add_separator()
-        formats = tk.Menu(menu, tearoff=0)
+        formats = tk.Menu(menu, tearoff=0, bg=t["panel"], fg=t["fg"],
+                          activebackground=t["select"], activeforeground=t["select_fg"],
+                          bd=0, font=("맑은 고딕", 9))
         for label, suffix in (("PNG", ".png"), ("JPEG", ".jpg"), ("WebP", ".webp"), ("BMP", ".bmp"), ("TIFF", ".tiff")):
             formats.add_command(label=label, command=lambda ext=suffix: self.save_as_format(ext))
         menu.add_cascade(label="다른 형식으로 저장", menu=formats)
@@ -4285,8 +4309,12 @@ class CrowEyesImageViewer(tb.Window):
         self._interrupt_slideshow()
         self._cancel_region_copy()
         self._stop_animation_timer()
+        self.canvas.focus_set()
+        self.pan_start = None
+        self.canvas.delete("copy-confirmed")
         self._region_action = action
         self._region_copy_mode = True
+        self._update_canvas_navigation_buttons()
         self._region_start = None
         cursor="crosshair"
         if action=='ocr':
@@ -4295,8 +4323,46 @@ class CrowEyesImageViewer(tb.Window):
         except tk.TclError:self.canvas.configure(cursor='crosshair')
         self.status.configure(text="영역을 이미지 위에서 드래그하세요 · Esc 취소")
 
+    def _paint_region(self, x, y, confirmed=None):
+        bounds = self.canvas.bbox('display_image')
+        if not bounds or self.display_image is None:
+            return
+        tag = 'copy-confirmed' if confirmed else 'region_outline'
+        self.canvas.delete(tag)
+        left,top,right,bottom = bounds
+        if confirmed:
+            a,b,c,d = confirmed
+            scale_x = (right-left)/self.display_image.width
+            scale_y = (bottom-top)/self.display_image.height
+            x0,y0,x1,y1 = left+a*scale_x,top+b*scale_y,left+c*scale_x,top+d*scale_y
+        else:
+            try:
+                a,b,c,d = selection_box(self._region_start,(x,y),bounds,self.display_image.size)
+            except ValueError:
+                return
+            x0,x1 = sorted((self._region_start[0],x))
+            y0,y1 = sorted((self._region_start[1],y))
+            x0,y0,x1,y1 = max(left,x0),max(top,y0),min(right,x1),min(bottom,y1)
+            for box in ((left,top,right,y0),(left,y1,right,bottom),(left,y0,x0,y1),(x1,y0,right,y1)):
+                self.canvas.create_rectangle(*box,outline='',fill='#101820',stipple='gray50',tags=tag)
+        color = '#51e6af' if confirmed else '#55d4ff'
+        self.canvas.create_rectangle(x0,y0,x1,y1,outline='#102434',width=6,tags=tag)
+        self._region_rect = self.canvas.create_rectangle(x0,y0,x1,y1,outline=color,width=3,
+            dash=() if confirmed else (7,3),tags=(tag,) if confirmed else (tag,'region_selection'))
+        for u,v in ((x0,y0),(x1,y0),(x0,y1),(x1,y1)):
+            self.canvas.create_rectangle(u-3,v-3,u+3,v+3,fill='white',outline='#174965',tags=tag)
+        text = ('✓ 복사 완료   ' if confirmed else '')+f'{c-a} × {d-b} px'
+        tx,ty = max(8,min(x0+6,self.canvas.winfo_width()-225)),y0-30 if y0>34 else y0+7
+        caption = self.canvas.create_text(tx,ty,anchor='nw',text=text,fill='white',font=('맑은 고딕',10,'bold'),tags=tag)
+        l,t,r,bottom = self.canvas.bbox(caption)
+        bg = self.canvas.create_rectangle(l-5,t-2,r+5,bottom+2,outline=color,fill='#102434',tags=tag)
+        self.canvas.tag_lower(bg,caption)
+        if confirmed:
+            self._region_rect = None
+
     def _cancel_region_copy(self) -> None:
         self._region_copy_mode = False
+        self._update_canvas_navigation_buttons()
         self.canvas.delete("region_outline")
         self._region_start = None
         if self._region_rect is not None:
@@ -4335,6 +4401,7 @@ class CrowEyesImageViewer(tb.Window):
             except OSError as exc:
                 messagebox.showerror("영역 복사 실패", str(exc), parent=self)
                 return
+            self._paint_region(end_x,end_y,confirmed=box)
             self.status.configure(text=f"선택 영역을 클립보드에 복사했습니다 · {cropped.width}×{cropped.height}")
 
     def _on_motion(self, event) -> None:
@@ -4620,6 +4687,32 @@ class CrowEyesImageViewer(tb.Window):
             command=self.open_windows_default_apps,
         )
 
+    def _compact_spinboxes(self, style, theme):
+        # Materialize ttkbootstrap's lazy elements before customizing the common layout.
+        if not hasattr(self, "_spin_images"):
+            ttk.Spinbox(self).destroy()
+            self._spin_images = {}
+        size = max(8,round(self.winfo_fpixels("9p"))-1)
+        for direction in ("up","down"):
+            key = "CrowSpin."+direction+"arrow"
+            if key not in self._spin_images:
+                img = tk.PhotoImage(master=self,width=size,height=max(10,size-3))
+                self._spin_images[key] = img
+                style.element_create(key,"image",img)
+            img = self._spin_images[key]
+            img.blank()
+            # Keep full hit areas while drawing the triangles close to the center.
+            for row in range((size-3)//2):
+                y = img.height()-3-row if direction=="up" else row+2
+                img.put(theme["fg"],to=(2+row,y,size-2-row,y+1))
+        style.layout("TSpinbox", [("TSpinbox.field",{"sticky":"nswe","children":[
+            ("null",{"side":"right","sticky":"","children":[
+                ("CrowSpin.uparrow",{"side":"top","sticky":"e"}),
+                ("CrowSpin.downarrow",{"side":"bottom","sticky":"e"})]}),
+            ("TSpinbox.padding",{"sticky":"nswe","children":[
+                ("TSpinbox.textarea",{"sticky":"nswe"})]})]})])
+        style.configure("TSpinbox",padding=(3,1),arrowsize=size)
+
     def _apply_theme(self) -> None:
         t = self._theme()
         canvas_bg = self.settings.get("bg_color") or t["canvas_bg"]
@@ -4803,6 +4896,7 @@ class CrowEyesImageViewer(tb.Window):
                 foreground=[("disabled", t["muted"]), ("readonly", t["fg"])],
             )
         style.configure("Search.TEntry", padding=(6, 2))
+        self._compact_spinboxes(style,t)
         style.configure("Treeview", background=t["panel"], fieldbackground=t["panel"], foreground=t["fg"],
                         bordercolor=t["border"], rowheight=30, font=t["font"])
         style.map("Treeview", background=[("selected", t["select"])], foreground=[("selected", t["select_fg"])])
@@ -5131,7 +5225,7 @@ class CrowEyesImageViewer(tb.Window):
             ]),
             ("편집 · 정리 · 설정", [
                 ("Ctrl+Z / Ctrl+Y", "실행 취소 / 재실행"),
-                ("Ctrl+R / Ctrl+L", "오른쪽·왼쪽 90° 회전"),
+                ("Ctrl+R / Ctrl+L", "각도 조절 / 왼쪽 90° 회전"),
                 ("F2 / Delete", "이름 변경 / 휴지통"),
                 ("Ctrl+C", "선택 파일 복사"),
                 ("Ctrl+,", "환경설정 열기"),
@@ -5153,7 +5247,6 @@ class CrowEyesImageViewer(tb.Window):
                 label.grid(row=row, column=1, sticky="nw", pady=1)
         win.update_idletasks()
         win._resize()
-        ttk.Button(frame, text="닫기", style="Accent.TButton", command=win.destroy).grid(row=1, column=0, columnspan=2, sticky="e", pady=(10, 0))
 
     def show_preferences(self) -> None:
         win = tk.Toplevel(self)
@@ -5243,7 +5336,7 @@ class CrowEyesImageViewer(tb.Window):
         buttons = ttk.Frame(frame, style="Panel.TFrame")
         buttons.grid(row=16, column=0, columnspan=2, sticky="e", pady=(16, 0))
         ttk.Button(buttons, text="취소", command=win.destroy, style="Pastel.TButton").pack(side=tk.LEFT, padx=4)
-        ttk.Button(buttons, text="저장", command=apply_settings, style="Pastel.TButton").pack(side=tk.LEFT)
+        ttk.Button(buttons, text="저장", image=self._icons["save"], compound="none", width=0, command=apply_settings, style="Pastel.TButton").pack(side=tk.LEFT)
         self._apply_theme()
 
     @staticmethod
@@ -5646,7 +5739,7 @@ class CrowEyesImageViewer(tb.Window):
             self._save_image_dialog(resized, "크기·비율 변경 이미지 저장")
 
         ttk.Button(frame, text="다른 이름으로 저장…", command=save).grid(row=5, column=0, pady=(18, 0))
-        ttk.Button(frame, text="닫기", command=close).grid(row=5, column=1, pady=(18, 0))
+        ttk.Button(frame, text="닫기", image=self._icons["close"], compound="none", width=0, command=close).grid(row=5, column=1, pady=(18, 0))
         win.protocol("WM_DELETE_WINDOW", close)
         win.bind("<Escape>", lambda _: close())
         win.grab_set()
@@ -5661,6 +5754,8 @@ class CrowEyesImageViewer(tb.Window):
         # A quarter-turn swaps source-space dimensions. Rendering the vector
         # before transforms preserves detail at the selected printer resolution.
         target_w, target_h = printable_width, printable_height
+        if self.rotation % 90:
+            return self.display_image.copy()
         if self.rotation % 180:
             target_w, target_h = target_h, target_w
         if self.source_type == "svg":
@@ -5742,7 +5837,6 @@ class CrowEyesImageViewer(tb.Window):
             command=lambda: (os.startfile(MICROSOFT_STORE_URI) if os.name == "nt" else webbrowser.open(MICROSOFT_STORE_URL)),
         ).pack(side="left", padx=(0, 6))
         ttk.Button(links, text="단축키 안내", command=lambda: (win.destroy(), self.show_shortcuts())).pack(side="left")
-        ttk.Button(links, text="닫기", style="Accent.TButton", command=win.destroy).pack(side="right")
 
     def show_windows_security_help(self) -> None:
         """Explain unsigned-build warnings without encouraging a security bypass."""
@@ -5783,7 +5877,7 @@ class CrowEyesImageViewer(tb.Window):
             actions, text="CrowEyes 공식 릴리스 열기",
             command=lambda: webbrowser.open(GITHUB_RELEASE_PAGE_URL),
         ).pack(side=tk.LEFT, padx=(8, 0))
-        ttk.Button(actions, text="닫기", command=win.destroy).pack(side=tk.RIGHT)
+        ttk.Button(actions, text="닫기", image=self._icons["close"], compound="none", width=0, command=win.destroy).pack(side=tk.RIGHT)
         self._apply_theme()
         win.update_idletasks()
         win.geometry(f"+{self.winfo_rootx() + 120}+{self.winfo_rooty() + 100}")
@@ -5808,12 +5902,18 @@ class CrowEyesImageViewer(tb.Window):
 
     def _show_update_download(self, release: dict) -> None:
         installed = self._installed_distribution()
-        pattern = r"CrowEyes_Setup_.+_Windows_x64\.exe" if installed else r"CrowEyes_Portable_.+_Windows_x64\.zip"
+        version = re.escape(str(release.get('tag_name','')).lstrip('v'))
+        pattern = rf"CrowEyes_Setup_{version}_Windows_x64\.exe" if installed else rf"CrowEyes_Portable_{version}_Windows_x64\.zip"
         asset = release_asset(release, pattern)
         checksums = release_asset(release, r"SHA256SUMS\.txt")
         if asset is None or checksums is None:
             messagebox.showerror("업데이트", "릴리스 파일 또는 SHA256SUMS.txt를 찾지 못했습니다.", parent=self)
             return
+        for entry in (asset,checksums):
+            expected_url = f"https://github.com/CrowScienceLab/CrowEyes/releases/download/{release['tag_name']}/{entry['name']}"
+            if entry.get('browser_download_url') != expected_url:
+                messagebox.showerror("업데이트", "릴리스 버전과 다운로드 경로가 일치하지 않습니다.", parent=self)
+                return
         win = tk.Toplevel(self)
         win.title("CrowEyes 업데이트 다운로드")
         win.transient(self)
@@ -5865,14 +5965,19 @@ class CrowEyesImageViewer(tb.Window):
                         if received > 1024 * 1024 * 1024:
                             raise ValueError("업데이트 파일이 1GB 한도를 초과합니다.")
                         queue["progress"] = (received, total)
+                if cancel.is_set():
+                    raise InterruptedError("다운로드를 취소했습니다.")
                 if sha256_file(target) != expected:
                     target.unlink(missing_ok=True)
                     raise ValueError("SHA-256 검증에 실패했습니다. 파일을 실행하지 않습니다.")
                 queue["done"] = target
             except Exception as exc:
-                if target is not None:
-                    target.unlink(missing_ok=True)
-                    target.parent.rmdir()
+                try:
+                    if target is not None:
+                        target.unlink(missing_ok=True)
+                        target.parent.rmdir()
+                except OSError:
+                    pass
                 queue["error"] = str(exc)
 
         def poll() -> None:
@@ -6510,8 +6615,6 @@ class CrowEyesImageViewer(tb.Window):
         self.canvas.create_window(cw / 2, ch / 2 + 64, window=actions)
 
     def redraw(self) -> None:
-        if self._region_copy_mode:
-            self._cancel_region_copy()
         self._clear_canvas_overlay()
         self.canvas.delete("all")
         self._zoom_text_var.set(f"크기 {int(round(self.zoom * 100))}%")
@@ -6664,6 +6767,22 @@ class CrowEyes20(WorkspaceMixin, FeaturesMixin, CrowEyesImageViewer):
 CrowEyesImageViewer = CrowEyes20
 
 
+def check_origin(parent):
+    try:
+        import croweyes_inline
+        from croweyes_integrity import verify_origin
+        valid = verify_origin(resource_path('assets','croweyes.origin'),globals().get('ORIGIN_MARK'),
+                              getattr(croweyes_inline,'ORIGIN_MARK',None))
+    except (ImportError,OSError,ValueError,AttributeError):
+        valid = False
+    if not valid:
+        messagebox.showwarning('CrowEyes · 코드 지문 확인',
+            'Crow Science Lab의 원본 코드 지문이 없거나 변경되었습니다.\n'
+            '파일 손상 또는 비공식 수정 가능성이 있습니다. 공식 배포본을 확인해 주세요.',
+            parent=parent)
+    return valid
+
+
 def main() -> int:
     if len(sys.argv)==3 and sys.argv[1]=='--workspace-self-test':
         from croweyes_release_checks import run_workspace
@@ -6677,6 +6796,7 @@ def main() -> int:
         return 0 if result["validation"] == "정상" else 3
     start = sys.argv[1] if len(sys.argv) > 1 else None
     app = CrowEyes20(start)
+    app.after_idle(lambda:check_origin(app))
     app.mainloop()
     return 0
 

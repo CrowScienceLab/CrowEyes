@@ -25,6 +25,7 @@ datas += [
     (str(Path('assets/icons/croweyes.ico').resolve()), 'assets/icons'),
     (str(Path('assets/safety/content_blocked_crow.webp').resolve()), 'assets/safety'),
     (str(Path('version.json').resolve()), '.'),
+    (str(Path('assets/croweyes.origin').resolve()), 'assets'),
     (str(Path('extensions.json').resolve()), '.'),
     (str(Path('tools/windows_ocr.ps1').resolve()), 'tools'),
     (str(Path('tools/windows_heic.ps1').resolve()), 'tools'),
